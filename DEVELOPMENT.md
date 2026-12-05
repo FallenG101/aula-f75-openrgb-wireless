@@ -1,41 +1,26 @@
-# Development, recovery and hardware notes
+# Building F75 Wireless
 
-## Restore a working development copy
+Use Windows x64 with a VS 2022 x64 developer prompt, Windows SDK and Qt 6.8.3 MSVC x64. Run plugin/build.cmd from the checkout. The script also recognizes a portable compiler under tooling/msvc. Set QT_ROOT to your Qt kit directory or place it at tooling/6.8.3/msvc2022_64.
 
-On Windows, with Git installed, choose a permanent folder and run:
+Prepare these headers in tooling before compiling.
 
-```powershell
-cd H:\Development
-git clone https://github.com/FallenG101/aula-f75-openrgb-wireless.git aula-f75-openrgb-wireless
-cd aula-f75-openrgb-wireless
-.\Build-F75.ps1
+- [OpenRGBPluginInterface.h](https://raw.githubusercontent.com/CalcProgrammer1/OpenRGB/release_1.1/OpenRGBPluginInterface.h)
+- [RGBControllerInterface.h](https://raw.githubusercontent.com/CalcProgrammer1/OpenRGB/release_1.1/RGBController/RGBControllerInterface.h)
+- [nlohmann/json.hpp](https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp) in tooling/nlohmann
+- Create tooling/filesystem.h with two lines, `#include <filesystem>` and `namespace filesystem = std::filesystem;`.
+
+The build produces plugin/F75Wireless.dll. OpenRGB supplies the running process's hidapi-hotplug.dll. The plugin uses the API 5 virtual controller callbacks and a single worker for the physical receiver. The worker retains the newest frame, waits at least 15 ms between reports and after each frame, and limits sustained output to 60 reports per second and 10 frames per second.
+
+## Isolated smoke test
+
+Install OpenRGB 1.1 at C:\Program Files\OpenRGB. Copy the DLL to tooling/test/plugins and create tooling/test/OpenRGB.json with this content.
+
+```json
+{"Plugins":{"plugins":[{"name":"F75 Wireless","enabled":true}]}}
 ```
 
-The build script uses the installed x64 .NET Framework compiler, builds the bridge and receiver diagnostics, and runs offline and mock tests. OpenRGB 1.1 and its `hidapi-hotplug.dll` are expected under `C:\Program Files\OpenRGB`. Review the script before running it. See README for setup and runtime requirements.
+Run `python plugin/verify.py` with Python 3.12. This launches an isolated desktop session with hardware detection and autoconnect disabled. It tests registration, generates a solid frame, a red Escape key on black and an 80-color input, checks simulated reports and terminates its test process. Keep F75_PLUGIN_MOCK and F75_TEST_OUTPUT unset during ordinary use.
 
-The [v0.2.3-rc.1 prerelease](https://github.com/FallenG101/aula-f75-openrgb-wireless/releases/tag/v0.2.3-rc.1) contains the tested Windows ZIP and a SHA-256 checksum. The release tag points to commit `4caf36828f75addb5378a5a04fefccca65873bab`; the published ZIP's SHA-256 is `4accab32220933b9ac409c918972bc007ee31d11e2de9cb6d10c65a89db856a0`. It is experimental.
+Tested on OpenRGB 1.1 commit 8e16de2. The three patterns produced 1, 7 and 8 checksummed reports. Manual hardware checks should cover every key, typing during animation, sleep, receiver reconnection, disabling and reloading the plugin and Windows startup.
 
-Settings and logs live alongside the running executable and are not restored by a clone. A Windows Startup shortcut points to a specific executable path: if the old executable is removed or moved, update or recreate the shortcut to target the intended permanent executable with `--start-minimized`. Verify startup by logging in. The OpenRGB SDK client connection to localhost port 6743 is configured separately in OpenRGB.
-
-## Hardware evidence and implementation
-
-The tested receiver identifies as USB `3554:FA09`, revision `3000`, interface 1, usage `FF02/0002`, with a 20-byte input/output collection. A validated response identified model CD. The observed HID report descriptor has SHA-256 `63c9063b2fdf03b2b064258390f14cbedd0c106f5bae34afd1de473f029c0406`. USB revision is not established as firmware version. This evidence is from one unit and does not establish compatibility with other variants.
-
-The model response observed was `13 05 01 00 0A 03 00 00 00 00 CD 01 00 00 00 00 00 00 00 F4`. The bridge requires its specific descriptor/revision and a checksummed model response; ambiguous receivers and unknown models are refused.
-
-The tested mapping includes Escape=0, W=14, Space=35 and Right Arrow=89. Individual and four-key colors, typing, and receiver reconnect were checked on the owner's unit. All 80 positions and the maximum 29-report distinct-color frame were checked offline, not exhaustively on hardware.
-
-Full keyboard state is serialized as one logical message, grouped by RGB color and split into report-13 / command-88 packets. Competing effects confounded early partial-message experiments, so the exact cause of the observed flicker is not established. Current v0.2.3 timing and lossy Smooth rendering are described in README; older investigation notes describing 5 ms or 12 ms spacing refer to earlier builds, not the current release.
-
-## Validation still needed
-
-- Long-duration typing stability and battery runtime under comparable use.
-- Full Windows login startup and PC suspend/resume.
-- All physical key positions, compact solid-color brightness and maximum-color frames on hardware.
-- Other receiver revisions, keyboard variants, Bluetooth and Linux.
-
-A single repeated-key/input freeze occurred on v0.2.1 with a receiver connected through a hub. The battery was later reported very low; its cause remains unknown. A short charged-keyboard test on v0.2.3 showed smooth animation and normal typing, but does not establish a long-term fix.
-
-## Native OpenRGB contribution
-
-The project is a standalone SDK companion, not an OpenRGB core patch. No native patch has been built or submitted. A future contribution needs implementation against current OpenRGB, appropriate platform and hardware tests, full layout and high-color-count validation, and evidence before broadening device matching. Preserve unique receiver identification, model checks, complete-frame serialization and bounded traffic; do not introduce unrelated firmware, pairing, reset, remapping or flash-save commands.
+Protocol references and credits are preserved in the [bridge documentation](https://github.com/FallenG101/aula-f75-openrgb-wireless/blob/024c1182d3b731a3684618f65e1ec0aed071d2f0/README.md).

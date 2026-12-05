@@ -1,5 +1,11 @@
 # Changelog
 
+## F75 Wireless plugin 0.1.0 — 2026-12-05
+
+The plugin starts its own version series. OpenRGB 1.1 hosts the keyboard, Smooth renderer and wireless worker directly. The standalone bridge and port 6743 are retired from the default setup. The initial plugin passed simulated output checks. Hardware testing is pending.
+
+## Legacy bridge history
+
 ## 0.2.3-rc.1 — 2026-11-11
 
 - Restore animation throughput using one-shot high-resolution Windows waits, with no busy-spin loop or global timer-resolution change.
